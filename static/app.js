@@ -1,6 +1,14 @@
 (() => {
   const SESSION_KEY = "shopmind_session_id";
   const WISHLIST_KEY = "shopmind_wishlist";
+  const urlApiOverride = new URLSearchParams(window.location.search).get("api");
+  const API_BASE = String(urlApiOverride || window.SHOPMIND_API_BASE || "").replace(/\/+$/, "");
+
+  function apiFetch(path, options) {
+    const url = path.startsWith("http") ? path : `${API_BASE}${path}`;
+    return fetch(url, options);
+  }
+
   let sessionId = localStorage.getItem(SESSION_KEY);
   if (!sessionId) {
     sessionId = "sess_" + Math.random().toString(36).slice(2, 10) + "_" + Date.now().toString(36);
@@ -110,7 +118,7 @@
   }
 
   function logEvent(productId, eventType) {
-    fetch("/api/events", {
+    apiFetch("/api/events", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ session_id: sessionId, product_id: productId, event_type: eventType }),
@@ -233,7 +241,7 @@
   }
 
   async function loadStorefront() {
-    const resp = await fetch("/api/storefront");
+    const resp = await apiFetch("/api/storefront");
     if (!resp.ok) return;
     const data = await resp.json();
 
@@ -276,7 +284,7 @@
 
   // ---------- Health, Sidebar Categories & Color Palette ----------
   async function loadHealth() {
-    const resp = await fetch("/api/health");
+    const resp = await apiFetch("/api/health");
     if (!resp.ok) return;
     const h = await resp.json();
     const cat = h.catalog || {};
@@ -553,7 +561,7 @@
     params.set("limit", String(state.limit));
     params.set("offset", String(state.offset));
 
-    const resp = await fetch(`/api/catalog?${params.toString()}`);
+    const resp = await apiFetch(`/api/catalog?${params.toString()}`);
     if (!resp.ok) return;
     const data = await resp.json();
     state.total_matched = data.total_matched || 0;
@@ -740,7 +748,7 @@
     chatMessages.scrollTop = chatMessages.scrollHeight;
 
     try {
-      const resp = await fetch("/api/chat", {
+      const resp = await apiFetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ session_id: sessionId, message: trimmed }),
@@ -809,12 +817,12 @@
   }
 
   async function loadCart() {
-    const resp = await fetch(`/api/cart/${encodeURIComponent(sessionId)}`);
+    const resp = await apiFetch(`/api/cart/${encodeURIComponent(sessionId)}`);
     if (resp.ok) renderCart(await resp.json());
   }
 
   async function addToCartDirect(payload, silent = false) {
-    const resp = await fetch(`/api/cart/${encodeURIComponent(sessionId)}/items`, {
+    const resp = await apiFetch(`/api/cart/${encodeURIComponent(sessionId)}/items`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -835,7 +843,7 @@
   }
 
   async function updateCartQty(itemId, newQty) {
-    const resp = await fetch(`/api/cart/${encodeURIComponent(sessionId)}/items/${itemId}`, {
+    const resp = await apiFetch(`/api/cart/${encodeURIComponent(sessionId)}/items/${itemId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ quantity: Math.max(0, newQty) }),
@@ -845,7 +853,7 @@
   }
 
   async function deleteCartItem(itemId) {
-    const resp = await fetch(`/api/cart/${encodeURIComponent(sessionId)}/items/${itemId}`, { method: "DELETE" });
+    const resp = await apiFetch(`/api/cart/${encodeURIComponent(sessionId)}/items/${itemId}`, { method: "DELETE" });
     const data = await resp.json();
     if (data.cart) renderCart(data.cart);
   }
@@ -859,7 +867,7 @@
 
   // ---------- Recommendation Loaders (For-You, Similar, Cross-Sell) ----------
   async function loadForYouRecommendations() {
-    const resp = await fetch(`/api/recommendations/for-you/${encodeURIComponent(sessionId)}?limit=4`);
+    const resp = await apiFetch(`/api/recommendations/for-you/${encodeURIComponent(sessionId)}?limit=4`);
     if (!resp.ok) return;
     const data = await resp.json();
     const items = data.items || [];
@@ -876,7 +884,7 @@
   }
 
   async function loadCartCrossSell() {
-    const resp = await fetch(`/api/recommendations/cross-sell/${encodeURIComponent(sessionId)}?limit=3`);
+    const resp = await apiFetch(`/api/recommendations/cross-sell/${encodeURIComponent(sessionId)}?limit=3`);
     if (!resp.ok) return;
     const data = await resp.json();
     const items = data.items || [];
@@ -917,7 +925,7 @@
     modalTitle.textContent = "Đang tải chi tiết sản phẩm...";
     modalBody.innerHTML = `<div style="padding:36px;text-align:center;color:#7c8594">Đang tải...</div>`;
 
-    const resp = await fetch(`/api/products/${encodeURIComponent(productId)}`);
+    const resp = await apiFetch(`/api/products/${encodeURIComponent(productId)}`);
     if (!resp.ok) { modalBody.innerHTML = `<p>Không tìm thấy sản phẩm.</p>`; return; }
     const p = await resp.json();
     modalTitle.textContent = p.name;
@@ -981,7 +989,7 @@
     `;
 
     // Load Item-to-Item similar products asynchronously
-    fetch(`/api/recommendations/similar/${encodeURIComponent(p.product_id)}?limit=4`)
+    apiFetch(`/api/recommendations/similar/${encodeURIComponent(p.product_id)}?limit=4`)
       .then((r) => (r.ok ? r.json() : null))
       .then((simData) => {
         const simGrid = document.getElementById("modalSimilarGrid");
@@ -1157,7 +1165,7 @@
   document.getElementById("dockCopilotBtn").addEventListener("click", toggleDockCopilot);
 
   document.getElementById("resetChatBtn").addEventListener("click", async () => {
-    await fetch("/api/chat/reset", {
+    await apiFetch("/api/chat/reset", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ session_id: sessionId }),
@@ -1194,7 +1202,7 @@
   document.getElementById("closeCartBtn").addEventListener("click", closeCart);
   cartOverlay.addEventListener("click", closeCart);
   document.getElementById("clearCartBtn").addEventListener("click", async () => {
-    const resp = await fetch(`/api/cart/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
+    const resp = await apiFetch(`/api/cart/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
     const data = await resp.json();
     if (data.cart) renderCart(data.cart);
     showToast("Đã xóa sạch giỏ hàng.");
@@ -1213,15 +1221,32 @@
     showToast("Đã cập nhật gợi ý mới nhất cho bạn ✨");
   });
 
-  // Bootstrap (honor initial URL query params if shared/refreshed on a search page)
+  // Bootstrap (with gentle auto-retry when Render Free backend wakes up from cold sleep)
+  async function bootstrapApp(attempt = 1) {
+    try {
+      const h = await apiFetch("/api/health");
+      if (!h.ok) throw new Error(`HTTP ${h.status}`);
+      await loadHealth();
+      headerCategorySelect.value = state.category;
+      syncFilterUI();
+      loadStorefront();
+      loadForYouRecommendations();
+      applyUrlState();
+      loadCart();
+    } catch {
+      if (attempt === 1) {
+        catalogSubhead.textContent = "Đang khởi động máy chủ AI (lần đầu ~20–30 giây)...";
+        showToast("Máy chủ đang khởi động, vui lòng chờ vài giây...");
+      }
+      if (attempt < 15) {
+        setTimeout(() => bootstrapApp(attempt + 1), 3000);
+      } else {
+        catalogSubhead.textContent = "Không thể kết nối máy chủ API. Vui lòng tải lại trang.";
+      }
+    }
+  }
+
   updateWishlistBadge();
   showChatWelcome();
-  loadHealth().then(() => {
-    headerCategorySelect.value = state.category;
-    syncFilterUI();
-  });
-  loadStorefront();
-  loadForYouRecommendations();
-  applyUrlState();
-  loadCart();
+  bootstrapApp();
 })();
