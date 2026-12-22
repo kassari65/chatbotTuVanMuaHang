@@ -584,7 +584,7 @@
       catalogHeading.textContent = "Danh sách sản phẩm";
       catalogSubhead.textContent = `Hiển thị ${Math.min(state.offset + items.length, state.total_matched)} / ${state.total_matched} sản phẩm`;
       searchPageMeta.textContent = `Tìm thấy ${state.total_matched} sản phẩm phù hợp`;
-      if (data.notice && data.match_quality === "partial_related") {
+      if (data.notice && (data.match_quality === "partial_related" || data.match_quality === "none")) {
         searchMatchNotice.textContent = data.notice;
         searchMatchNotice.classList.remove("hidden");
       } else {

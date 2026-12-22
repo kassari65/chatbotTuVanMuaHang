@@ -262,34 +262,21 @@ async def catalog_search(
     limit: int = Query(default=16, ge=1, le=48),
     offset: int = Query(default=0, ge=0),
 ) -> dict[str, Any]:
-    eng, _tk, ag = _ensure_ready()
-    eff_min = min_price
-    eff_max = max_price
-    eff_color = color
-    if q.strip():
-        if eff_min is None and eff_max is None:
-            parsed_min, parsed_max = ag._extract_price_bounds(q)
-            eff_min = parsed_min
-            eff_max = parsed_max
-        if eff_color is None:
-            from shopmind.text_utils import extract_colors_from_text
-
-            c_list = extract_colors_from_text(q, max_colors=1)
-            if c_list:
-                eff_color = c_list[0]
-
+    eng, _tk, _ag = _ensure_ready()
     res = await asyncio.to_thread(
         eng.search,
         query=q,
         category=category,
-        color=eff_color,
+        color=color,
         size=size,
         brand=brand,
-        min_price=eff_min,
-        max_price=eff_max,
+        min_price=min_price,
+        max_price=max_price,
         in_stock_only=True,
         sort_by=sort_by,
         limit=min(offset + limit, 160),
+        use_llm_parse=bool(q.strip()),
+        use_llm_rerank=bool(q.strip() and offset == 0 and sort_by == "relevance"),
     )
     res["items"] = res["items"][offset : offset + limit]
     res["offset"] = offset

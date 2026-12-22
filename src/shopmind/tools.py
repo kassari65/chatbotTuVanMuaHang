@@ -360,6 +360,7 @@ class ShoppingToolkit:
                 max_price=budget,
                 in_stock_only=True,
                 limit=6,
+                use_llm_rerank=False,
             )
             items = res["items"]
             if not items and color_preference:
@@ -368,6 +369,7 @@ class ShoppingToolkit:
                     max_price=budget,
                     in_stock_only=True,
                     limit=6,
+                    use_llm_rerank=False,
                 )
                 items = res["items"]
             if not items:

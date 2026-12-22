@@ -13,7 +13,6 @@ from shopmind.text_utils import (
     format_vnd,
     normalize_color,
     normalize_token_text,
-    strip_constraints_from_query,
 )
 from shopmind.tools import ShoppingToolkit
 
@@ -771,10 +770,9 @@ class ShopMindAgent:
             avail = ", ".join(res.get("colors") or []) or "Chưa có phân loại màu"
             return f"**{res['name']}** ({res['price_formatted']}) hiện có các màu: **{avail}**."
 
-        # 7) Default: Hybrid Search with cleaned product query
-        clean_q = strip_constraints_from_query(message, color=req_color)
+        # 7) Default: Hybrid Search (in offline fallback mode)
         args = {
-            "query": clean_q,
+            "query": message,
             "color": req_color,
             "min_price": min_p,
             "max_price": max_p,
@@ -783,6 +781,7 @@ class ShopMindAgent:
         res = self._execute_tool(session, "search_products", args, ui_state)
         ui_state["tool_trace"].append({"tool": "search_products", "args": args})
         items = res.get("items") or []
+        clean_q = res.get("cleaned_query") or message
 
         filter_bits = []
         if req_color:
