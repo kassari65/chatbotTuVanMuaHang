@@ -258,6 +258,14 @@ COMPOUND_HEAD_NOUNS: dict[str, list[str]] = {
     "sua rua mat": ["sua rua mat", "gel rua mat", "rua mat"],
     "nuoc tay trang": ["tay trang"],
     "tay trang": ["tay trang"],
+    "kem duong": ["kem duong", "gel duong", "duong am", "phuc hoi da", "baume"],
+    "sang da": ["sang da", "trang da", "vitamin", "serum", "chong nang", "duong da", "sua rua mat", "tay trang"],
+    "trang da": ["trang da", "sang da", "vitamin", "serum", "chong nang", "duong da", "sua rua mat"],
+    "duong da": ["duong da", "kem duong", "serum", "sua rua mat", "chong nang", "tay trang", "phuc hoi da"],
+    "sam da": ["sang da", "trang da", "vitamin", "serum", "chong nang", "duong da", "sua rua mat", "tay trang"],
+    "tri mun": ["mun", "rua mat", "tay trang", "serum", "kem duong", "acnes", "effaclar"],
+    "tri tham": ["tham", "sang da", "vitamin", "serum", "duong da", "sua rua mat"],
+    "cham soc da": ["duong da", "sua rua mat", "chong nang", "tay trang", "serum", "kem duong"],
     "son moi": ["son"],
     "son kem": ["son"],
     "tu lanh": ["tu lanh"],
@@ -365,20 +373,19 @@ def extract_core_query_tokens(user_query: str, strip_color: str | None = None) -
 
     tokens = re.findall(r"[a-z0-9]+", norm)
     stopwords = {
-        # Conversational & search verbs/fillers
+        # Conversational & search verbs/fillers (never let generic verbs like 'làm' match 'Làm giàu'!)
         "tim", "kiem", "cho", "toi", "minh", "muon", "mua", "can", "san", "pham",
         "loai", "nao", "nhat", "duoi", "tren", "den", "khoang", "tam", "gia",
         "trieu", "nghin", "ngan", "vnd", "mau", "khong", "voi", "cua", "duoc",
         "nhung", "cac", "nhe", "giup", "hay", "dep", "tot", "xem", "goi", "y",
         "ban", "oi", "co", "thu", "la", "va", "hoac", "do", "xuong", "len",
-        "tro", "lai", "quay", "dau", "da", "qua",
+        "tro", "lai", "quay", "dau", "qua", "lam", "dung", "nen", "bi", "su",
+        "ho", "chua", "de", "nhu", "the", "gi", "sao", "vao", "ra",
         # Vietnamese quantity words & noun classifiers (loại từ: 1 đôi, 1 chiếc, 1 cuốn, 1 cây...)
         "mot", "hai", "ba", "vai", "nhieu", "it",
         "doi", "chiec", "cai", "bo", "quyen", "cuon", "chai", "lo", "tuyp",
-        "hop", "thoi", "cay", "con", "cap", "em", "set", "chiec",
+        "hop", "thoi", "cay", "con", "cap", "em", "set",
     }
-    # Note: keep 'da' (leather in 'giày da', skin in 'chăm sóc da') — remove 'da' from stopwords!
-    stopwords.discard("da")
     meaningful = [t for t in tokens if len(t) >= 2 and t not in stopwords and not t.isdigit()]
     return deduplicate_preserve_order(meaningful)[:10]
 

@@ -228,6 +228,11 @@ def test_fastapi_endpoints_end_to_end() -> None:
             for p in leather_shoe["products"]
         )
 
+        # Regression: skincare query 'làm sáng da' must NEVER leak finance books ('Làm giàu...') via 'làm'!
+        skin_items = client.get("/api/catalog", params={"q": "làm sáng da", "limit": 5}).json()["items"]
+        assert len(skin_items) > 0
+        assert all(it["category"] == "Làm đẹp & Chăm sóc cá nhân" for it in skin_items)
+
         # Regression: 'kem chống nắng' must NOT return UV jackets ('áo khoác chống nắng')
         sun_items = client.get("/api/catalog", params={"q": "kem chống nắng", "limit": 5}).json()["items"]
         assert len(sun_items) > 0

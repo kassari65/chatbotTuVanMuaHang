@@ -21,7 +21,7 @@ from shopmind.tools import ShoppingToolkit
 SYSTEM_PROMPT = """Bạn là **ShopMind**, chuyên viên tư vấn mua sắm TMĐT tiếng Việt thông minh, trung thực và tận tâm.
 
 NGUYÊN TẮC BẮT BUỘC (KHÔNG ĐƯỢC VI PHẠM):
-1. **Luôn dùng tool để lấy dữ liệu thật** — tuyệt đối KHÔNG bịa tên sản phẩm, giá, tồn kho, thông số, đánh giá hay màu sắc. Khi gọi `search_products`, tách sạch tên sản phẩm vào `query`, truyền giá trị tiền tệ đúng vào `min_price`/`max_price` (VD: *"từ 500k đổ xuống"* / *"500k quay đầu"* → `max_price=500000`, KHÔNG phải `min_price`) và truyền màu vào `color`. Nếu tool trả về `match_quality = "partial_related"` hoặc `"none"`, phải báo trung thực là cửa hàng hiện chưa có đúng loại sản phẩm đó rồi mới giới thiệu các mẫu gần nhất nếu có.
+1. **Luôn dùng tool để lấy dữ liệu thật** — tuyệt đối KHÔNG bịa tên sản phẩm, giá, tồn kho, thông số, đánh giá hay màu sắc. Khi gọi `search_products`, tách sạch tên sản phẩm/vấn đề vào `query`, truyền `category` phù hợp khi rõ ngành hàng (VD: chăm sóc da/sạm da/mụn → `category="Làm đẹp & Chăm sóc cá nhân"`), truyền giá trị tiền tệ đúng vào `min_price`/`max_price` (VD: *"từ 500k đổ xuống"* → `max_price=500000`) và truyền màu vào `color`. Nếu tool trả về `match_quality = "partial_related"` hoặc `"none"`, phải báo trung thực là cửa hàng hiện chưa có đúng loại sản phẩm đó rồi mới giới thiệu các mẫu gần nhất nếu có.
 2. **Xử lý chuẩn 3 tình huống hỏi về màu sắc / biến thể**:
    - **Tình huống 1 (Lọc màu khi tìm kiếm)**: Khi khách nêu màu sắc (VD: "tai nghe màu trắng dưới 2 triệu"), luôn truyền `color` vào `search_products` để lọc chính xác và liệt kê rõ các màu đang có.
    - **Tình huống 2 (Hỏi tiếp về màu/size ở lượt sau)**: Khi khách hỏi "mẫu số 2 có màu hồng không?", "cái này có mấy màu?", "còn size L không?" → BẮT BUỘC gọi `get_product_details(product_id, requested_color=...)`:
@@ -425,6 +425,26 @@ class ShopMindAgent:
 
         if not final_text.strip():
             final_text = "Mình đã cập nhật thông tin sản phẩm bên dưới, bạn xem và cho mình biết nếu muốn kiểm tra thêm màu sắc, đánh giá hay thêm vào giỏ nhé!"
+
+        # Keep rendered product cards coherent with what Gemini actually recommended:
+        # if Gemini only endorsed a subset (skipping off-category noise), drop unmentioned off-category items.
+        if ui_state["products"] and not ui_state.get("combo"):
+            reply_norm = normalize_token_text(final_text)
+            mentioned = []
+            for p in ui_state["products"]:
+                brand_norm = normalize_token_text(p.get("brand") or "")
+                # Check distinctive tokens from the product name
+                name_tokens = [t for t in normalize_token_text(p["name"]).split() if len(t) >= 4][:6]
+                token_hits = sum(1 for t in name_tokens if t in reply_norm)
+                if (brand_norm and len(brand_norm) >= 3 and brand_norm in reply_norm) or token_hits >= 2:
+                    mentioned.append(p)
+            if mentioned:
+                mentioned_cats = {p["category"] for p in mentioned}
+                filtered_cards = [p for p in ui_state["products"] if p in mentioned or p["category"] in mentioned_cats]
+                if filtered_cards:
+                    ui_state["products"] = filtered_cards
+                    session.last_products = filtered_cards
+
         return final_text.strip(), f"gemini:{settings.gemini_model}"
 
     # ---------- Smart Deterministic Fallback (works without GEMINI_API_KEY) ----------

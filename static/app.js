@@ -179,6 +179,17 @@
         continue;
       }
       closeTable();
+      if (trimmed === "---" || trimmed === "***") {
+        closeLists();
+        html += `<hr style="border:none;border-top:1px solid #eceef2;margin:8px 0" />`;
+        continue;
+      }
+      if (/^#{1,4}\s+/.test(trimmed)) {
+        closeLists();
+        const headingText = trimmed.replace(/^#{1,4}\s+/, "");
+        html += `<div style="font-weight:800;font-size:13.5px;margin:8px 0 4px;color:#14171f">${inlineFmt(headingText)}</div>`;
+        continue;
+      }
       if (/^[-*•]\s+/.test(trimmed)) {
         if (inOl) { html += "</ol>"; inOl = false; }
         if (!inUl) { html += "<ul>"; inUl = true; }
