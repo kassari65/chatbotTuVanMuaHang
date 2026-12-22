@@ -15,30 +15,13 @@ RUN pip install --no-cache-dir --upgrade pip && \
 COPY pyproject.toml /app/pyproject.toml
 COPY src /app/src
 COPY static /app/static
+COPY scripts/build_light_index.py /app/scripts/build_light_index.py
 COPY data/shopmind.db /app/data/shopmind.db
 
 RUN pip install --no-cache-dir --no-deps -e /app
 
-# Build ultra-lightweight 256-dim TF-IDF + SVD semantic index at Docker build time (<100MB RAM runtime!)
-RUN python -c "\
-import sqlite3, json; \
-from pathlib import Path; \
-from shopmind.config import DATA_DIR, settings; \
-from shopmind.db import deserialize_product, get_connection; \
-from shopmind.embeddings import EmbeddingEngine, save_embedding_index; \
-conn = get_connection(settings.db_path); \
-rows = conn.execute('SELECT * FROM products').fetchall(); \
-conn.close(); \
-pids, docs = [], []; \
-for r in rows: \
-    p = deserialize_product(r); \
-    pids.append(p['product_id']); \
-    specs = ' | '.join(f'{k}: {v}' for k, v in list(p['specs'].items())[:8]); \
-    docs.append(f\"{p['name']} . {p['category']} {p['sub_category']} . {p['brand']} . {' '.join(p['colors'])} . {specs} . {p['short_description'][:240]}\"); \
-eng = EmbeddingEngine('tfidf'); \
-vecs, prov = eng.fit_and_embed_documents(docs, tfidf_artifact_path=DATA_DIR / 'tfidf_fallback.pkl'); \
-save_embedding_index(settings.embeddings_path, pids, vecs, prov); \
-print('Built lightweight render index:', len(pids), vecs.shape, prov)"
+# Build ultra-lightweight 256-dim TF-IDF + SVD semantic index at Docker build time (<120MB RAM runtime!)
+RUN python scripts/build_light_index.py
 
 EXPOSE 10000
 
