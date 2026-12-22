@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+data/raw/
+data/processed/
+data/*.db-wal
+data/*.db-shm
+data/*.npz
+data/*.pkl
+data/image_cache/
+data/model_cache/
+.DS_Store

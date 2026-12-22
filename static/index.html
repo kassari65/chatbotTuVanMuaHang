@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShopMind — Mua sắm thông minh cùng Trợ lý chatbot</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css?v=3" />
+</head>
+<body>
+  <div id="pageRoot" class="page-root">
+    <!-- Main Shopio-Style Storefront Card -->
+    <div class="storefront-shell">
+      <!-- Top Navigation Bar -->
+      <header class="navbar">
+        <a href="#" id="brandHomeBtn" class="brand" aria-label="ShopMind Trang chủ">
+          <svg class="brand-mark" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="2" width="14" height="14" rx="5" fill="#18181B"/>
+            <circle cx="26" cy="9" r="7" fill="#FF6B2C"/>
+            <path d="M2 27C2 23.134 5.13401 20 9 20H16V27C16 30.866 12.866 34 9 34C5.13401 34 2 30.866 2 27Z" fill="#FF6B2C"/>
+            <rect x="20" y="20" width="14" height="14" rx="5" fill="#18181B"/>
+          </svg>
+          <span class="brand-name">ShopMind</span>
+        </a>
+
+        <!-- Center Search & Category Dropdown -->
+        <form id="globalSearchForm" class="search-bar-wrap" autocomplete="off">
+          <div class="search-pill">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="7.5"/>
+              <path d="M20 20L16.65 16.65" stroke-linecap="round"/>
+            </svg>
+            <input
+              id="globalSearchInput"
+              type="text"
+              placeholder="Tìm sản phẩm, màu sắc, thương hiệu... (VD: tai nghe màu trắng)"
+            />
+            <button type="button" id="askAiFromSearchBtn" class="search-ai-btn" title="Hỏi trực tiếp Trợ lý chatbot">
+              🤖 Hỏi chatbot
+            </button>
+          </div>
+
+          <div class="category-select-wrap">
+            <select id="headerCategorySelect" class="category-select" aria-label="Chọn danh mục">
+              <option value="">Tất cả danh mục</option>
+            </select>
+          </div>
+        </form>
+
+        <!-- Right Action Icons -->
+        <div class="nav-actions">
+          <button id="toggleCopilotBtn" class="ai-nav-pill" title="Mở Trợ lý chatbot">
+            <span class="ai-dot"></span>
+            <span>🤖 Trợ lý chatbot</span>
+          </button>
+
+          <button id="statsInfoBtn" class="icon-btn" title="Thông tin cửa hàng">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+          </button>
+
+          <button id="wishlistBtn" class="icon-btn" title="Sản phẩm đã lưu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+            </svg>
+            <span id="wishlistBadge" class="icon-badge hidden">0</span>
+          </button>
+
+          <button id="openCartBtn" class="icon-btn" title="Giỏ hàng">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="9" cy="21" r="1"/>
+              <circle cx="20" cy="21" r="1"/>
+              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+            </svg>
+            <span id="cartBadge" class="icon-badge">0</span>
+          </button>
+
+          <div class="avatar-pill" title="Tài khoản khách">SM</div>
+        </div>
+      </header>
+
+      <!-- Telemetry / CV Info Popover -->
+      <div id="statsPopover" class="stats-popover hidden">
+        <div class="stats-popover-head">
+          <strong>Hệ thống ShopMind VN</strong>
+          <span id="llmStatusTag" class="status-chip">Đang tải...</span>
+        </div>
+        <div id="statsPopoverGrid" class="stats-popover-grid"></div>
+      </div>
+
+      <!-- Main Body: Left Categories + Right Hero & Catalog -->
+      <div class="store-body">
+        <!-- Left Categories & Quick Filters Sidebar -->
+        <aside class="cat-sidebar">
+          <div class="sidebar-panel">
+            <h2 class="sidebar-title">Danh mục</h2>
+            <ul id="sidebarCategoryList" class="cat-menu"></ul>
+          </div>
+
+          <div class="sidebar-panel">
+            <h2 class="sidebar-title">Khoảng giá</h2>
+            <div id="priceFilterPills" class="price-pills">
+              <button class="price-pill active" data-min="" data-max="">Tất cả mức giá</button>
+              <button class="price-pill" data-min="" data-max="300000">Dưới 300k</button>
+              <button class="price-pill" data-min="300000" data-max="1000000">300k – 1 triệu</button>
+              <button class="price-pill" data-min="1000000" data-max="3000000">1 – 3 triệu</button>
+              <button class="price-pill" data-min="3000000" data-max="">Trên 3 triệu</button>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Right Storefront Main Column -->
+        <main class="store-main">
+          <!-- Dedicated Search / Category Results Header (shown only when searching or filtering) -->
+          <section id="searchResultsHeader" class="search-view-header hidden">
+            <div class="search-view-top">
+              <button type="button" id="backToHomeBtn" class="btn-back-home">← Quay lại trang chủ</button>
+              <span id="searchBreadcrumb" class="search-breadcrumb">Trang chủ / Kết quả tìm kiếm</span>
+            </div>
+            <div class="search-view-main">
+              <div>
+                <h1 id="searchPageTitle" class="search-page-title">Kết quả tìm kiếm</h1>
+                <p id="searchPageMeta" class="search-page-meta"></p>
+              </div>
+              <button type="button" id="askChatbotAboutSearchBtn" class="btn-soft-pill">
+                🤖 Hỏi chatbot tư vấn thêm
+              </button>
+            </div>
+            <div id="searchMatchNotice" class="search-notice-banner hidden"></div>
+          </section>
+
+          <!-- Home-only Sections (hidden when viewing dedicated Search/Category results) -->
+          <div id="homeSections" class="home-sections">
+            <!-- Hero Bento Grid (Exact Shopio 2-Column Layout) -->
+            <section class="hero-bento">
+              <!-- Big Left Hero Card -->
+              <div class="hero-main-card">
+                <div class="hero-content">
+                  <span id="heroBadge" class="hero-tag">BIG SALE · AI SHOPPING</span>
+                  <h1 id="heroTitle" class="hero-title">SIÊU SALE<br/>ĐA NGÀNH!</h1>
+                  <p id="heroSubtitle" class="hero-subtitle">
+                    Tìm sản phẩm chuẩn màu sắc, so sánh thông số &amp; đánh giá thật 1–5★ cùng Trợ lý chatbot.
+                  </p>
+                  <div class="hero-ctas">
+                    <button id="heroPrimaryCta" class="btn-orange-pill">Khám phá ngay →</button>
+                    <button id="heroAiCta" class="btn-soft-pill">🤖 Trợ lý chatbot</button>
+                  </div>
+                  <div id="heroDots" class="hero-dots"></div>
+                </div>
+                <div class="hero-visual">
+                  <div class="hero-pedestal"></div>
+                  <img id="heroProductImg" class="hero-img" src="" alt="Sản phẩm nổi bật" />
+                </div>
+              </div>
+
+              <!-- Right Stacked 2 Promo Cards -->
+              <div class="hero-side-stack">
+                <div id="promoTopCard" class="promo-card promo-peach">
+                  <div class="promo-text">
+                    <h3 id="promoTopTitle">Giảm đến 40%</h3>
+                    <p id="promoTopSub">Tai nghe &amp; Phụ kiện số</p>
+                    <span class="promo-link">Xem ngay →</span>
+                  </div>
+                  <img id="promoTopImg" class="promo-img" src="" alt="Khuyến mãi nổi bật" />
+                </div>
+
+                <div id="promoBottomCard" class="promo-card promo-ice">
+                  <div class="promo-text">
+                    <span class="mini-badge-blue">MỚI VỀ</span>
+                    <h3 id="promoBottomTitle">Làm đẹp &amp; Chăm sóc</h3>
+                    <p id="promoBottomSub">Đủ màu sắc · Review thật</p>
+                    <span class="promo-link">Xem ngay →</span>
+                  </div>
+                  <img id="promoBottomImg" class="promo-img" src="" alt="Sản phẩm mới về" />
+                </div>
+              </div>
+            </section>
+
+            <!-- Explore Popular Categories (4 Pastel Cards) -->
+            <section class="section-block">
+              <div class="section-head">
+                <h2 class="section-title">Khám phá danh mục phổ biến</h2>
+                <button id="seeAllCategoriesBtn" class="see-all-link">Xem tất cả sản phẩm →</button>
+              </div>
+              <div id="popularCatGrid" class="popular-cat-grid"></div>
+            </section>
+
+            <!-- Live Session Personalized Recommender Strip -->
+            <section id="forYouSection" class="section-block rec-section">
+              <div class="section-head">
+                <div class="rec-head-left">
+                  <h2 class="section-title">Gợi ý dành riêng cho bạn</h2>
+                  <span id="forYouBadge" class="rec-mode-pill hidden"></span>
+                </div>
+                <button id="refreshForYouBtn" class="see-all-link">↻ Làm mới gợi ý</button>
+              </div>
+              <div id="forYouGrid" class="catalog-grid"></div>
+            </section>
+          </div>
+
+          <!-- Live Hybrid Catalog Grid -->
+          <section id="catalogSection" class="section-block">
+            <div class="catalog-toolbar">
+              <div>
+                <h2 id="catalogHeading" class="section-title">Sản phẩm nổi bật</h2>
+                <p id="catalogSubhead" class="catalog-subhead">Đang tải danh mục sản phẩm...</p>
+              </div>
+              <div class="sort-group">
+                <select id="sortSelect" class="sort-select" aria-label="Sắp xếp">
+                  <option value="relevance">Phù hợp nhất</option>
+                  <option value="best_seller">Bán chạy nhất</option>
+                  <option value="rating_desc">Đánh giá cao nhất</option>
+                  <option value="price_asc">Giá thấp → cao</option>
+                  <option value="price_desc">Giá cao → thấp</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="activeFiltersRow" class="active-filters hidden"></div>
+            <div id="catalogGrid" class="catalog-grid"></div>
+
+            <div class="load-more-wrap">
+              <button id="loadMoreBtn" class="btn-outline-pill hidden">Xem thêm sản phẩm</button>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <!-- Floating Chatbot Launcher (Bottom Right) -->
+    <button id="floatingAiBtn" class="floating-ai-btn" aria-label="Mở Trợ lý chatbot">
+      <span class="sparkle">🤖</span>
+      <span>Trợ lý chatbot</span>
+    </button>
+
+    <!-- Slide-Over / Split-Docked Shopping Chatbot -->
+    <aside id="copilotPanel" class="copilot-panel hidden" aria-label="Trợ lý chatbot ShopMind">
+      <div class="copilot-header">
+        <div class="copilot-title-group">
+          <div class="copilot-avatar">🤖</div>
+          <div>
+            <h3>Trợ lý chatbot</h3>
+            <span id="copilotModeLabel" class="copilot-mode-label">● Trực tuyến · Sẵn sàng tư vấn</span>
+          </div>
+        </div>
+        <div class="copilot-head-actions">
+          <button id="dockCopilotBtn" class="copilot-icon-btn" title="Ghim song song 2 cột">⤢</button>
+          <button id="resetChatBtn" class="copilot-icon-btn" title="Hội thoại mới">↺</button>
+          <button id="closeCopilotBtn" class="copilot-icon-btn" title="Đóng">✕</button>
+        </div>
+      </div>
+
+      <!-- Quick Scenario Prompt Ribbon -->
+      <div class="copilot-prompts">
+        <button class="mini-prompt" data-prompt="Gợi ý cho tôi vài sản phẩm phù hợp">✨ Gợi ý cho tôi</button>
+        <button class="mini-prompt" data-prompt="Gợi ý sản phẩm mua kèm với giỏ hàng">🎁 Mua kèm giỏ hàng</button>
+        <button class="mini-prompt" data-prompt="Tìm tai nghe bluetooth màu trắng dưới 1 triệu">🎧 Tai nghe trắng &lt; 1tr</button>
+        <button class="mini-prompt" data-prompt="Mẫu số 1 có màu hồng không?">🎨 Mẫu #1 có màu hồng?</button>
+        <button class="mini-prompt" data-prompt="Mẫu số 1 có nhược điểm gì không?">⭐ Nhược điểm mẫu #1</button>
+        <button class="mini-prompt" data-prompt="Phối combo tai nghe, balo laptop và bình giữ nhiệt dưới 2 triệu">🧩 Combo dưới 2tr</button>
+        <button class="mini-prompt" data-prompt="So sánh mẫu số 1 và mẫu số 2">⚖️ So sánh #1 &amp; #2</button>
+        <button class="mini-prompt" data-prompt="Tìm sách kỹ năng sống và cho biết mẫu số 1 có mấy màu">📚 Test sách không bịa màu</button>
+      </div>
+
+      <div id="chatMessages" class="copilot-messages"></div>
+
+      <form id="chatForm" class="copilot-composer" autocomplete="off">
+        <input
+          id="chatInput"
+          type="text"
+          placeholder="Hỏi màu sắc, so sánh, phối combo, thêm vào giỏ..."
+          required
+        />
+        <button id="sendBtn" type="submit" class="btn-orange-send">Gửi</button>
+      </form>
+    </aside>
+  </div>
+
+  <!-- Slide-over Cart Drawer -->
+  <div id="cartOverlay" class="drawer-overlay hidden"></div>
+  <aside id="cartDrawer" class="cart-drawer hidden" aria-label="Giỏ hàng">
+    <div class="drawer-header">
+      <h2>🛒 Giỏ hàng của bạn</h2>
+      <button id="closeCartBtn" class="btn-icon" aria-label="Đóng">✕</button>
+    </div>
+    <div id="cartItemsContainer" class="drawer-body"></div>
+    <div id="cartCrossSellBox" class="cart-cross-sell hidden">
+      <div class="cross-sell-head">🎁 Thường mua kèm</div>
+      <div id="cartCrossSellList" class="cross-sell-list"></div>
+    </div>
+    <div class="drawer-footer">
+      <div class="cart-total-row">
+        <span>Tổng tạm tính</span>
+        <strong id="cartTotalAmount">0đ</strong>
+      </div>
+      <div class="drawer-footer-actions">
+        <button id="clearCartBtn" class="btn-ghost-danger">Xóa giỏ</button>
+        <button id="checkoutDemoBtn" class="btn-orange-pill" style="width:100%;justify-content:center">Đặt hàng (Demo)</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Product Details & Balanced Reviews Modal -->
+  <div id="modalOverlay" class="modal-overlay hidden">
+    <div class="modal-dialog" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 id="modalTitle">Chi tiết sản phẩm</h3>
+        <button id="closeModalBtn" class="btn-icon" aria-label="Đóng">✕</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/static/app.js?v=3"></script>
+</body>
+</html>

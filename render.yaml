@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: shopmind-vn
+    runtime: docker
+    dockerfilePath: ./Dockerfile.render
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: EMBEDDING_PROVIDER
+        value: tfidf
+      - key: GEMINI_MODEL
+        value: gemini-3.1-flash-lite
+      - key: GEMINI_API_KEY
+        sync: false
