@@ -141,13 +141,21 @@ def deduplicate_preserve_order(items: Iterable[str]) -> list[str]:
     return out
 
 
-def build_fts_query(user_query: str) -> str:
-    """Minimal, safe SQLite FTS5 query builder (no hardcoded domain word lists)."""
+def build_fts_queries(user_query: str) -> tuple[str, str]:
+    """Minimal, safe SQLite FTS5 query builder returning (and_query, or_query)."""
     tokens = re.findall(r"[a-z0-9]+", normalize_token_text(user_query))
     tiny_fillers = {"toi", "minh", "cho", "muon", "tim", "mua", "can", "gia", "mau", "duoi", "tren", "tu", "den"}
     terms = [t for t in deduplicate_preserve_order(tokens) if len(t) >= 2 and t not in tiny_fillers and not t.isdigit()]
     if not terms:
         terms = [t for t in deduplicate_preserve_order(tokens) if len(t) >= 2]
     if not terms:
-        return ""
-    return " OR ".join(f'"{t}"*' if len(t) >= 6 else f'"{t}"' for t in terms[:10])
+        return "", ""
+    clauses = [f'"{t}"*' if len(t) >= 6 else f'"{t}"' for t in terms[:10]]
+    and_q = " AND ".join(clauses[:5]) if 2 <= len(clauses) <= 5 else ""
+    or_q = " OR ".join(clauses)
+    return and_q, or_q
+
+
+def build_fts_query(user_query: str) -> str:
+    """Backward-compatible OR FTS5 query string."""
+    return build_fts_queries(user_query)[1]

@@ -9,6 +9,7 @@ No hardcoded domain synonym lists, accessory blocklists, or Vietnamese classifie
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -21,7 +22,7 @@ from shopmind.embeddings import EmbeddingEngine, load_embedding_index
 from shopmind.llm_query import search_brain
 from shopmind.text_utils import (
     COLOR_HEX_MAP,
-    build_fts_query,
+    build_fts_queries,
     normalize_color,
     normalize_token_text,
     strip_accents,
@@ -266,6 +267,13 @@ class HybridSearchEngine:
                     vd["in_stock"] = bool(vd["in_stock"])
                     variants_map[vd["product_id"]].append(vd)
 
+            # Safety net: if a caller/LLM passes an unrecognized category name (e.g. "Đồ dùng nhà bếp")
+            # that matches zero products in the entire catalog, drop it instead of returning false empty results.
+            if eff_category and not any(
+                self._match_category_filter(r["category"], r["sub_category"], eff_category) for r in rows
+            ):
+                eff_category = None
+
             canonical_color = normalize_color(eff_color) if eff_color else None
             raw_color_norm = normalize_token_text(eff_color) if eff_color else ""
 
@@ -335,10 +343,13 @@ class HybridSearchEngine:
                     "search_mode": f"hybrid(fts5+{self.embedding_provider})",
                 }
 
-            # 2) FTS5 BM25 retrieval
+            # 2) FTS5 BM25 retrieval (AND-first so multi-word exact matches outrank single-word OR collisions)
             bm25_ranks: dict[str, int] = {}
-            fts_q = build_fts_query(effective_query) if effective_query else ""
-            if fts_q:
+            fts_and_q, fts_or_q = build_fts_queries(effective_query) if effective_query else ("", "")
+            rank = 1
+            for fts_q in (fts_and_q, fts_or_q):
+                if not fts_q:
+                    continue
                 try:
                     fts_rows = conn.execute(
                         """
@@ -351,10 +362,9 @@ class HybridSearchEngine:
                         """,
                         (fts_q,),
                     ).fetchall()
-                    rank = 1
                     for fr in fts_rows:
                         pid = fr["product_id"]
-                        if pid in filtered:
+                        if pid in filtered and pid not in bm25_ranks:
                             bm25_ranks[pid] = rank
                             rank += 1
                 except sqlite3.OperationalError:
@@ -373,14 +383,23 @@ class HybridSearchEngine:
                         if pid in self.pid_to_idx
                     ]
                     cand_sims.sort(key=lambda x: x[1], reverse=True)
-                    for rank, (pid, sim) in enumerate(cand_sims, start=1):
-                        vec_ranks[pid] = rank
+                    for v_rank, (pid, sim) in enumerate(cand_sims, start=1):
+                        vec_ranks[pid] = v_rank
                         vec_scores[pid] = sim
 
-            # 4) Reciprocal Rank Fusion (RRF) + Gentle Quality Adjustment
+            # 4) Reciprocal Rank Fusion (RRF) + Diacritic-Exact Title Signal + Gentle Quality Adjustment
             from shopmind.recommender import compute_gentle_quality_adjustment
 
-            rrf_k = 40.0
+            # Pure Unicode diacritic check (no hardcoded word lists): distinguishes "nồi chiên" from "nói/chiến"
+            raw_q_lower = effective_query.lower()
+            query_has_diacritics = raw_q_lower != strip_accents(raw_q_lower)
+            accented_q_tokens = (
+                [w for w in re.findall(r"[a-zà-ỹ0-9]+", raw_q_lower) if len(w) >= 2 and w != strip_accents(w)]
+                if query_has_diacritics
+                else []
+            )
+
+            rrf_k = 20.0
             scored: list[tuple[str, float]] = []
             max_bm25 = len(bm25_ranks) + 50
             max_vec = len(vec_ranks) + 50
@@ -390,18 +409,29 @@ class HybridSearchEngine:
                     prod["rating"], prod["review_count"], prod["sold_count"]
                 )
                 if effective_query:
-                    # Keep items with lexical overlap or decent semantic similarity
                     in_bm25 = pid in bm25_ranks
                     v_sim = vec_scores.get(pid, 0.0)
                     if not in_bm25 and v_sim < 0.35:
                         continue
                     r_bm25 = bm25_ranks.get(pid, max_bm25)
                     r_vec = vec_ranks.get(pid, max_vec)
-                    lexical_part = (0.55 / (rrf_k + r_bm25)) if in_bm25 else 0.0
-                    semantic_part = (0.45 / (rrf_k + r_vec)) if pid in vec_ranks else 0.0
-                    cos_bonus = max(0.0, v_sim) * 0.010
-                    color_bonus = 0.0025 if (eff_color and verified_color_map.get(pid)) else 0.0
-                    total_score = lexical_part + semantic_part + cos_bonus + (q_nudge * 0.045) + color_bonus
+                    lexical_part = (0.62 / (rrf_k + r_bm25)) if in_bm25 else 0.0
+                    semantic_part = (0.38 / (rrf_k + r_vec)) if pid in vec_ranks else 0.0
+                    accent_bonus = 0.0
+                    if accented_q_tokens:
+                        title_words = set(re.findall(r"[a-zà-ỹ0-9]+", f"{prod['name']} {prod['sub_category']}".lower()))
+                        hits = sum(1 for w in accented_q_tokens if w in title_words)
+                        accent_bonus = (hits / len(accented_q_tokens)) * 0.025
+                    cos_bonus = max(0.0, v_sim) * 0.008
+                    color_bonus = 0.003 if (eff_color and verified_color_map.get(pid)) else 0.0
+                    total_score = (
+                        lexical_part
+                        + semantic_part
+                        + accent_bonus
+                        + cos_bonus
+                        + (q_nudge * 0.045)
+                        + color_bonus
+                    )
                 else:
                     richness = (0.15 if prod.get("colors") else 0.0) + min(0.15, prod["discount_rate"] / 250.0)
                     total_score = 1.0 + richness + (q_nudge * 3.5)
@@ -421,9 +451,9 @@ class HybridSearchEngine:
             else:
                 scored.sort(key=lambda x: x[1], reverse=True)
 
-            # Build candidate pool (top 18 for Gemini semantic rerank when searching by relevance)
+            # Build candidate pool (top 12 for Gemini semantic rerank when searching by relevance)
             capped_limit = max(1, min(limit, 200))
-            rerank_pool_size = 18
+            rerank_pool_size = 12
             pool_size = (
                 max(capped_limit, rerank_pool_size)
                 if (use_llm_rerank and effective_query and sort_by == "relevance")

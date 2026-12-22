@@ -68,7 +68,7 @@ class GeminiSearchBrain:
 
             self._client = genai.Client(
                 api_key=settings.gemini_api_key.strip(),
-                http_options=types.HttpOptions(timeout=15000),
+                http_options=types.HttpOptions(timeout=8000),
             )
         return self._client
 
@@ -114,16 +114,25 @@ Quy tắc:
                 "required": ["clean_query"],
             }
 
-            resp = client.models.generate_content(
-                model=settings.gemini_model,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_json_schema=schema,
-                    temperature=0.0,
-                    thinking_config=types.ThinkingConfig(thinking_budget=0),
-                ),
-            )
+            resp = None
+            for _attempt in range(2):
+                try:
+                    resp = client.models.generate_content(
+                        model=settings.gemini_model,
+                        contents=prompt,
+                        config=types.GenerateContentConfig(
+                            response_mime_type="application/json",
+                            response_json_schema=schema,
+                            temperature=0.0,
+                            thinking_config=types.ThinkingConfig(thinking_budget=0),
+                        ),
+                    )
+                    break
+                except Exception:
+                    if _attempt == 1:
+                        return None
+            if resp is None:
+                return None
             parsed = json.loads(resp.text or "{}")
             cat = parsed.get("category")
             if cat not in CATALOG_CATEGORIES:
@@ -152,7 +161,7 @@ Quy tắc:
         if not q or not candidates or not self.enabled:
             return None
 
-        top_pool = candidates[:18]
+        top_pool = candidates[:12]
         sig = f"{q.lower()}|{limit}|" + ",".join(c["product_id"] for c in top_pool)
         cached = self._rerank_cache.get(sig)
         if cached is not None:
@@ -195,16 +204,25 @@ Nhiệm vụ:
                 "required": ["selected_ids", "match_quality"],
             }
 
-            resp = client.models.generate_content(
-                model=settings.gemini_model,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_json_schema=schema,
-                    temperature=0.0,
-                    thinking_config=types.ThinkingConfig(thinking_budget=0),
-                ),
-            )
+            resp = None
+            for _attempt in range(2):
+                try:
+                    resp = client.models.generate_content(
+                        model=settings.gemini_model,
+                        contents=prompt,
+                        config=types.GenerateContentConfig(
+                            response_mime_type="application/json",
+                            response_json_schema=schema,
+                            temperature=0.0,
+                            thinking_config=types.ThinkingConfig(thinking_budget=0),
+                        ),
+                    )
+                    break
+                except Exception:
+                    if _attempt == 1:
+                        return None
+            if resp is None:
+                return None
             parsed = json.loads(resp.text or "{}")
             valid_ids = {c["product_id"] for c in top_pool}
             ordered = [str(pid) for pid in (parsed.get("selected_ids") or []) if str(pid) in valid_ids]

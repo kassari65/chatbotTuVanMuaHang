@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from shopmind.config import settings
+from shopmind.llm_query import CATALOG_CATEGORIES
 from shopmind.text_utils import (
     extract_colors_from_text,
     format_vnd,
@@ -20,7 +21,7 @@ from shopmind.tools import ShoppingToolkit
 SYSTEM_PROMPT = """Bạn là **ShopMind**, chuyên viên tư vấn mua sắm TMĐT tiếng Việt thông minh, trung thực và tận tâm.
 
 NGUYÊN TẮC BẮT BUỘC (KHÔNG ĐƯỢC VI PHẠM):
-1. **Luôn dùng tool để lấy dữ liệu thật** — tuyệt đối KHÔNG bịa tên sản phẩm, giá, tồn kho, thông số, đánh giá hay màu sắc. Khi gọi `search_products`, tách sạch tên sản phẩm/vấn đề vào `query`, truyền `category` phù hợp khi rõ ngành hàng (VD: chăm sóc da/sạm da/mụn → `category="Làm đẹp & Chăm sóc cá nhân"`), truyền giá trị tiền tệ đúng vào `min_price`/`max_price` (VD: *"từ 500k đổ xuống"* → `max_price=500000`) và truyền màu vào `color`. Nếu tool trả về `match_quality = "partial_related"` hoặc `"none"`, phải báo trung thực là cửa hàng hiện chưa có đúng loại sản phẩm đó rồi mới giới thiệu các mẫu gần nhất nếu có.
+1. **Luôn dùng tool để lấy dữ liệu thật** — tuyệt đối KHÔNG bịa tên sản phẩm, giá, tồn kho, thông số, đánh giá hay màu sắc. Khi gọi `search_products`, tách sạch tên sản phẩm/vấn đề vào `query`, truyền giá trị tiền tệ đúng vào `min_price`/`max_price` (VD: *"từ 500k đổ xuống"* → `max_price=500000`) và truyền màu vào `color`. CHỈ truyền `category` thuộc đúng 1 trong 8 ngành hàng của cửa hàng (`Điện thoại & Máy tính bảng`, `Laptop & Thiết bị tin học`, `Tai nghe & Thiết bị âm thanh`, `Thời trang`, `Giày dép & Balo`, `Điện gia dụng & Nhà cửa`, `Làm đẹp & Chăm sóc cá nhân`, `Sách`) — nếu không chắc chắn hãy bỏ trống `category`. **Nếu gọi `search_products` có `category` mà trả về 0 kết quả, BẮT BUỘC thử gọi lại KHÔNG truyền `category` (hoặc đổi từ khóa ngắn gọn hơn) trước khi báo cửa hàng hết hàng.** Nếu sau khi kiểm tra chắc chắn tool trả về `match_quality = "partial_related"` hoặc `"none"`, báo trung thực là cửa hàng hiện chưa có đúng loại sản phẩm đó rồi mới giới thiệu các mẫu gần nhất nếu có.
 2. **Xử lý chuẩn 3 tình huống hỏi về màu sắc / biến thể**:
    - **Tình huống 1 (Lọc màu khi tìm kiếm)**: Khi khách nêu màu sắc (VD: "tai nghe màu trắng dưới 2 triệu"), luôn truyền `color` vào `search_products` để lọc chính xác và liệt kê rõ các màu đang có.
    - **Tình huống 2 (Hỏi tiếp về màu/size ở lượt sau)**: Khi khách hỏi "mẫu số 2 có màu hồng không?", "cái này có mấy màu?", "còn size L không?" → BẮT BUỘC gọi `get_product_details(product_id, requested_color=...)`:
@@ -83,7 +84,11 @@ class ShopMindAgent:
                             "type": "object",
                             "properties": {
                                 "query": {"type": "string", "description": "Từ khóa/nhu cầu tiếng Việt (VD: 'tai nghe chống ồn', 'áo thun cotton')"},
-                                "category": {"type": "string", "description": "Tên ngành hàng nếu cần lọc (VD: 'Tai nghe & Thiết bị âm thanh', 'Thời trang', 'Sách')"},
+                                "category": {
+                                    "type": "string",
+                                    "enum": CATALOG_CATEGORIES,
+                                    "description": "Chỉ chọn đúng 1 trong 8 ngành hàng hợp lệ nếu chắc chắn; bỏ trống nếu không chắc.",
+                                },
                                 "color": {"type": "string", "description": "Màu sắc mong muốn bằng tiếng Việt (VD: 'Trắng', 'Đen', 'Hồng', 'Xanh dương')"},
                                 "size": {"type": "string", "description": "Size hoặc dung lượng (VD: 'L', 'XL', '42', '256GB')"},
                                 "brand": {"type": "string", "description": "Thương hiệu (VD: 'Sony', 'Apple', 'Samsung', 'Lock&Lock')"},

@@ -191,6 +191,18 @@ def test_fastapi_endpoints_end_to_end() -> None:
         assert chat_rec["tool_trace"][0]["tool"] == "recommend_products"
         assert len(chat_rec["products"]) > 0
 
+        # Regression checks: Vietnamese diacritic exact match ('nồi chiên' != 'Nói') & unrecognized category fallback
+        fryer_items = client.get("/api/catalog", params={"q": "nồi chiên", "limit": 5}).json()["items"]
+        assert len(fryer_items) >= 3
+        assert all("chiên" in it["name"].lower() for it in fryer_items[:3])
+
+        fryer_bad_cat = client.get(
+            "/api/catalog",
+            params={"q": "nồi chiên không dầu", "category": "Đồ dùng nhà bếp", "limit": 5},
+        ).json()["items"]
+        assert len(fryer_bad_cat) >= 3
+        assert all("chiên" in it["name"].lower() for it in fryer_bad_cat[:3])
+
         # Direct cart add & cleanup
         cart_clear = client.delete(f"/api/cart/{sess}")
         assert cart_clear.status_code == 200
